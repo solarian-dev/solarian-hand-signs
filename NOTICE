@@ -1,0 +1,6 @@
+Solarian hand signs plugin
+Copyright 2026 PrimaryKey Inc.
+
+This product includes software developed by PrimaryKey Inc.
+
+The hand gesture model solarian_hand_signs/assets/gesture_recognizer.task is Google's MediaPipe gesture recognizer, under the Apache License 2.0 (solarian_hand_signs/assets/LICENSE-mediapipe-gesture-model).

@@ -1,0 +1,67 @@
+# HandSignSkill's defaults. A project overrides any of them in
+# conf/skills/hand_sign.yaml, and a robot's subclass in its own hand_sign.yaml.
+
+# Hz, at least 1; how often the skill looks for a new frame. Frames more than
+# grace_s apart break a held sign, so below about 4 only the stop sign works.
+frequency: 10.0
+# The image's name in the camera's entry of the project's Observation.
+image_field: image
+# null reads the camera module the hand_sign tool names. Otherwise the skill
+# opens this source itself: a camera index (0, 1, ...) or anything OpenCV
+# opens, a stream's URL or a video file. It is the way to use a real camera
+# while the robot is simulated; set hand_sign_webcam in that deployment.
+webcam: ${oc.select:deployment.hand_sign_webcam,null}
+# The part of the image to look for hands in, [left, top, size] or
+# [left, top, width, height], each a share of the image (0 to 1); null is all
+# of it. A palm outside it does not stop.
+# [0.25, 0, 0.5] is the top middle, half as wide and half as high as the
+# image: a far palm is easier to read there, and it leaves out the feet that a
+# low camera sees and a recognizer can take for hands.
+crop: null
+
+# What finds the hands in a frame, a solarian.hand_sign_recognizers entry
+# point, and its settings in the block of the same name.
+recognizer: mediapipe
+mediapipe:
+    # deg from vertical (up, down) or horizontal (left, right) a finger may
+    # point and still count. Under 45. Oblique thumbs need a second cue from
+    # the gesture classifier or the row of knuckles.
+    direction_band_deg: 30
+
+# The sign that always stops. It cannot be mapped nor turned off, and has to be
+# one the recognizer gives.
+stop_sign: Open_Palm
+
+# Sign -> the controller tool it starts, and its params:
+#     Thumb_Up: {skill: move, params: {pose: home}}
+# The signs are MediaPipe's gestures, and the directions and upright palms read
+# from the hand's landmarks (those palms only stop, they never command): Pointing_ (the index) and Thumb_, each with Up, Down, Left or
+# Right. Left and right are the image's, so frames must not be mirrored. An
+# entry replaces the one it overrides whole, `Sign: null` removes it, and an
+# empty `commands:` removes them all.
+commands: {}
+
+# s a command sign must be held, s into it the skill reports that it saw it,
+# s a sign may drop out of the frames (or read as another) without starting
+# over, s with no hand detected to re-arm after a command, and s after a
+# command before the next.
+hold_s: 3.0
+seen_s: 1.0
+grace_s: 0.3
+release_s: 1.0
+cooldown_s: 3.0
+# A command sign counts from one hand only, with at least this score (for a
+# direction read off no gesture or a fist, the hand's handedness score), and
+# the hand's landmarks covering at least this share of the image (the whole
+# image, also with a crop).
+min_score: 0.6
+min_area: 0.01
+
+# The stop sign's filters: no cooldown, any hand in view counts (MediaPipe reads
+# two at most), a lower score (for a palm read off the landmarks, the handedness
+# score, which is hardly ever under 0.5); it stops after this many frames in a row, and again every repeat_s while it
+# stays up.
+palm:
+    frames: 3
+    min_score: 0.4
+    repeat_s: 0.5

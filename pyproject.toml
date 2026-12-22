@@ -1,0 +1,46 @@
+[project]
+name = "solarian-hand-signs"
+version = "0.1.0"
+description = "Hand-sign commands for Solarian robots: recognize signs from a camera and map each one to a skill of the robot."
+authors = [
+    {name = "Raul Garreta", email = "raul@solarian.dev"}
+]
+readme = "README.md"
+# The code is Apache-2.0. The gesture model is Google's MediaPipe one, under
+# Apache-2.0 (assets/LICENSE-mediapipe-gesture-model): it ships as a license file too.
+license = "Apache-2.0"
+license-files = [
+    "LICENSE",
+    "NOTICE",
+    "solarian_hand_signs/assets/LICENSE-mediapipe-gesture-model",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "solarian>=0.11.0",
+    "numpy",
+    "msgpack",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+# MediaPipe itself goes in with --no-deps, see the README: it asks for
+# opencv-contrib-python, which overwrites the opencv-python solarian pins.
+mediapipe = ["flatbuffers~=25.9"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["solarian_hand_signs*"]
+
+# `solarian install` copies templates/<folder>/<name>.yaml to conf/<folder>/<name>.yaml.
+# `solarian agent sync` adds agent/AGENTS.md to each project's agent files.
+[tool.setuptools.package-data]
+solarian_hand_signs = ["*.yaml", "templates/*/*.yaml", "agent/*.md", "assets/*"]
+
+[project.entry-points."solarian.modules"]
+hand-signs = "solarian_hand_signs.module:SignsModule"
+
+[project.entry-points."solarian.hand_sign_recognizers"]
+mediapipe = "solarian_hand_signs.recognizers.mediapipe:MediaPipeRecognizer"
