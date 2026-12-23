@@ -1,15 +1,19 @@
 import logging
+import re
 import time
 from types import SimpleNamespace
 
 import pytest
-from solarian.core import Controller
+from solarian.core import Controller, clock_sync
+from solarian.core.action import ModuleAction
 from solarian.core.event import Event, collect_event_handlers
 from solarian.core.skill import SkillStatus, Tool
 
 from solarian_hand_signs import commands
+from solarian_hand_signs.action import HandSignAction
 from solarian_hand_signs.commands import SignCommands
 from solarian_hand_signs.event import HandSignEvent
+from solarian_hand_signs.module import SignsModule
 from solarian_hand_signs.skill import FIRST_FRAME_S
 
 POSTURE = {"skill": "posture", "params": {"posture": "stand_up"}}
@@ -161,12 +165,76 @@ def test_a_stale_command_is_ignored_and_logged(c, caplog, age):
     caplog.set_level("INFO")
     send(c, "command", age=age)
     assert c.started == []
-    assert [r.getMessage() for r in caplog.records] == ["Hand sign Thumb_Up ignored: busy, disabled or stale"]
+    # Its age is what shows that the clocks differ: negative, or of many seconds.
+    (message,) = [r.getMessage() for r in caplog.records]
+    said, logged = re.fullmatch(r"(.*) \((-?[\d.]+) s old\)", message).groups()
+    assert said == "Hand sign Thumb_Up ignored: busy, disabled or stale"
+    assert float(logged) == pytest.approx(age, abs=0.3)
 
 
 def test_the_accepted_age_is_a_setting(c):
     c.hand_sign_max_age_s = 5.0
     send(c, "command", age=2.0)
+    assert len(c.started) == 1
+
+
+@pytest.fixture
+def from_robot(monkeypatch):
+    """Hand the controller a sign the robot's signs module sent ``late`` s ago.
+
+    ``robot`` and ``controller`` say how many s ahead of the relay's clock each
+    computer's own is, and ``synced`` which of them Solarian synced to it.
+    """
+    relay_now = 1000.0
+
+    def on(name, ahead, synced):
+        monkeypatch.setattr(time, "time", lambda: relay_now + ahead)
+        if name in synced:
+            clock_sync.set_offset(-ahead)
+        else:
+            clock_sync.reset_offset()
+
+    def deliver(c, kind, late=0.02, robot=0.0, controller=0.0, synced=("robot", "controller")):
+        nonlocal relay_now
+        on("robot", robot, synced)
+        sent = []
+        module = SignsModule.__new__(SignsModule)
+        # As the core's emit, which stamps the robot's own clock.
+        module.emit = lambda event_type, **data: sent.append(
+            Event(int(event_type), source="signs", data=data, timestamp=time.time()))
+        report = {"kind": kind, "sign": "Thumb_Up", **POSTURE}
+        module._handle_report(ModuleAction(action_type=HandSignAction.REPORT, params=report), 0.0)
+        relay_now += late
+        on("controller", controller, synced)
+        c.obey_hand_sign(Event.from_wire(sent[0].to_wire()))
+
+    yield deliver
+    clock_sync.reset_offset()
+
+
+#: s ahead of the relay's clock: the robot's own, and the controller's.
+CLOCKS = [(0.1, 0.0), (0.3, 0.0), (5.0, 0.0), (-1.0, 0.0), (0.0, 5.0), (3.0, -4.0)]
+
+
+@pytest.mark.parametrize(("robot", "controller"), CLOCKS)
+def test_a_sign_is_obeyed_however_far_apart_the_two_clocks_are(c, from_robot, robot, controller):
+    from_robot(c, "seen", robot=robot, controller=controller)
+    from_robot(c, "command", robot=robot, controller=controller)
+    assert c.started == [("posture", {"posture": "stand_up"})]
+
+
+@pytest.mark.parametrize(("robot", "controller"), CLOCKS)
+def test_a_late_sign_is_refused_however_far_apart_the_two_clocks_are(c, from_robot, robot, controller):
+    from_robot(c, "command", late=0.9, robot=robot, controller=controller)
+    assert c.started == []
+
+
+@pytest.mark.parametrize("synced", [(), ("robot",), ("controller",)])
+def test_unless_both_are_synced_each_computers_own_clock_counts(c, from_robot, synced):
+    # Their own clocks agree; the relay's, which one of them may know, is a minute off.
+    from_robot(c, "command", robot=60.0, controller=60.0, synced=synced)
+    assert len(c.started) == 1
+    from_robot(c, "command", late=0.9, robot=60.0, controller=60.0, synced=synced)
     assert len(c.started) == 1
 
 

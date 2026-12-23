@@ -372,6 +372,9 @@ handle it yourself only to add something, in a method not called
 | `alive` | Every 0.5 s while the skill runs | `seeing`, `False` once no image bright enough was recognized for 2 s |
 | `progress` | Only with `webcam`, at most every 0.25 s | `status`, a short text such as `Thumb_Up 1.2/3s` |
 
+Once the robot has synced its clock with the relay, every event also has `sent_at`:
+when the robot sent it, on the relay's clock (`solarian.core.clock_sync.synced_time()`).
+
 ```python
 from solarian.core.event import Event, event_handler
 from solarian_hand_signs.event import HandSignEvent
@@ -479,8 +482,17 @@ Class attributes you can change:
 | `hand_sign_silent_s` | `3.0` | Seconds without a sign of life after which the hand signs are lost |
 | `hand_sign_first_s` | `15.0` | The same for a skill that just started, which loads a model and opens a camera |
 
-The age compares two clocks: if the robot and the controller run on different
-computers, keep both synchronized.
+The age is measured on the relay's clock. Solarian syncs the robot and the
+controller to it when they connect, so their own clocks may differ, except when:
+
+- Either could not sync, for example because the relay was not up yet. Its log
+  says `Clock sync failed`, and the age compares their own clocks: a robot a
+  tenth of a second ahead is then enough to ignore every sign but the stop.
+- A clock is corrected later, as NTP may do shortly after boot. Restart the robot
+  and the controller to sync them again.
+
+The log gives the age of each sign it ignores. A negative one, or one of many
+seconds, means that the clocks differ.
 
 ### When the stop sign stops working
 

@@ -4,6 +4,7 @@ import logging
 import math
 import time
 
+from solarian.core.clock_sync import is_synced, synced_time
 from solarian.core.event import Event, event_handler
 from solarian.core.skill import SkillStatus
 
@@ -119,6 +120,14 @@ class SignCommands:
         # The core calls this on every start, and the agent pauses on it.
         if not self._hand_sign_starting:
             super()._operator_took_over(description)
+
+    @staticmethod
+    def _hand_sign_age(event: Event) -> float:
+        """s since the robot sent ``event``: on the relay's clock if both are synced to it, else on their own."""
+        sent_at = event.data.get("sent_at")
+        if sent_at is None or not is_synced():
+            return time.time() - event.timestamp
+        return synced_time() - sent_at
 
     def _is_hand_sign_skill(self, name: str) -> bool:
         # A controller may lack the tool, and no stop may fail over that.
@@ -239,9 +248,10 @@ class SignCommands:
                     self.on_hand_signs_back()
             return
         sign, skill = event.data["sign"], event.data["skill"]
+        age = self._hand_sign_age(event)
         # Slightly negative: the clocks of two hosts agree only so far.
         busy = (self.hand_signs_lost or self._hand_sign_stop_asked or self._hand_sign_stopped
-                or not -0.05 <= time.time() - event.timestamp <= self.hand_sign_max_age_s
+                or not -0.05 <= age <= self.hand_sign_max_age_s
                 or self.hand_sign_busy(event))
         if kind == "seen":
             self._blocked_sign = sign if busy else None
@@ -250,7 +260,7 @@ class SignCommands:
             return
         blocked, self._blocked_sign = self._blocked_sign, None
         if busy or blocked == sign:
-            logger.info("Hand sign %s ignored: busy, disabled or stale", sign)
+            logger.info("Hand sign %s ignored: busy, disabled or stale (%.2f s old)", sign, age)
             return
         logger.info("Hand sign: %s, %s", sign, skill)
         try:

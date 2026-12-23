@@ -90,8 +90,10 @@ For `seen`, `command` and `alive` the source must match the configured signs
 module. A `seen` event rejected as busy blocks the matching command even if
 the controller becomes free during the hold. A command also gets its own
 age and busy checks. By default, event age must lie between −50 ms and
-800 ms. This check uses wall time across hosts. Keep host clocks aligned.
-The local hold and restart timers use monotonic time.
+800 ms. It is measured on the relay's clock: the signs module adds `sent_at`
+if the robot is synced to it, and the controller uses it if synced too.
+Otherwise the check compares the wall clocks of both hosts, which must then
+be aligned. The local hold and restart timers use monotonic time.
 
 Call `watch_hand_signs()` on each control tick while the channel can deliver
 reports. A skill can still appear in the running list while its reader is
