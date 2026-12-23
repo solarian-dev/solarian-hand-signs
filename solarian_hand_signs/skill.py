@@ -482,6 +482,9 @@ class HandSignSkill(Skill):
         if self._webcam is not None and not reports and now >= self._next_progress:
             reports.append({"kind": "progress", "status": self.tracker.progress(hands, now)})
             self._next_progress = now + 0.25
+        if self._ending:
+            # Told to stop while it recognized this frame: only a stop sign still goes out.
+            reports = [report for report in reports if report["kind"] == "stop"]
         for report in reports:
             if report["kind"] != "progress":
                 logger.info("Hand sign: %s", report)

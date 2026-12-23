@@ -422,6 +422,19 @@ def test_a_skill_told_to_stop_gives_no_more_signs_of_life(skill, clock):
     assert [r["kind"] for _ in range(3) for r in all_reports(skill.control_step(0.1))] == ["stop"]
 
 
+def test_a_skill_told_to_stop_while_it_recognizes_gives_no_more_commands(skill, clock):
+    lower_hands(skill, clock)
+    assert watch(skill, clock, [THUMB], 3.0) == ["seen"]
+    recognize = skill._recognizer.recognize
+
+    def told_meanwhile(*args):
+        skill.request_stop()
+        return recognize(*args)
+
+    skill._recognizer.recognize = told_meanwhile
+    assert watch(skill, clock, [THUMB], 0.5) == []
+
+
 def test_it_comes_after_a_stop_of_the_same_step(skill, clock):
     skill._recognizer.hands = [PALM]
     skill.control_step(0.1)

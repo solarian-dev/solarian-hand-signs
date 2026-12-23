@@ -514,6 +514,19 @@ def test_a_working_skill_is_neither_lost_nor_restarted(signs, clock, caplog):
     assert warnings(caplog) == []
 
 
+@pytest.mark.parametrize("off", [-30.0, 30.0])
+def test_a_sign_of_life_counts_whatever_its_age(signs, clock, off):
+    # A clock corrected after the sync puts every age off. That may cost the commands, never the stop sign.
+    clock_sync.set_offset(0.0)
+    try:
+        for _ in range(60):
+            send(signs, "alive", sent_at=clock_sync.synced_time() + off, seeing=True)
+            run(signs, clock, 0.5)
+    finally:
+        clock_sync.reset_offset()
+    assert signs.lost == [] and signs.stopped == [] and len(signs.started) == 1
+
+
 def test_a_silent_skill_is_lost_and_restarted_within_about_3_s(signs, clock, caplog):
     run(signs, clock, 30, seeing=True)
     run(signs, clock, 2.5)

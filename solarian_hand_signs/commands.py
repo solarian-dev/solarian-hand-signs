@@ -231,6 +231,9 @@ class SignCommands:
                                event.source, self.hand_sign_tool, signs)
             return
         if kind == "alive":
+            # Whatever its age. The core delivers the robot's events in order, so an
+            # old one never undoes a newer one, and a clock corrected after the sync
+            # would have a working skill restarted over and over.
             if self._hand_sign_stop_asked:
                 return
             now = self._hand_sign_alive_at = time.monotonic()
