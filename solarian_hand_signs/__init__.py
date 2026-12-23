@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 #: The folder of the gesture model and its license.
 ASSETS = Path(__file__).parent / "assets"
