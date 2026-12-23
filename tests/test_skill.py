@@ -670,7 +670,7 @@ def test_without_mediapipe_setup_fails_with_the_install_commands(conf, monkeypat
     s = HandSignSkill(params={"camera": "head_camera", "signs": "signs"})
     with pytest.raises(ImportError) as failure:
         s.setup()
-    assert 'pip install --no-deps "mediapipe>=1.4"' in str(failure.value)
+    assert 'pip install --no-deps "mediapipe>=1.4,<2"' in str(failure.value)
     assert 'pip install "flatbuffers~=25.9"' in str(failure.value)
     s.teardown()
 

@@ -19,6 +19,7 @@ dependencies = [
     "solarian>=0.11.0",
     "numpy",
     "msgpack",
+    "pyyaml",
 ]
 
 [project.optional-dependencies]

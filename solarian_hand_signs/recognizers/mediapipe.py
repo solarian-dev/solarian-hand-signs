@@ -32,7 +32,7 @@ MAX_CLOSING = 3
 #: --no-deps: MediaPipe asks for opencv-contrib-python, which overwrites the opencv-python solarian pins.
 INSTALL_HINT = (
     "hand_sign: the mediapipe recognizer needs MediaPipe. Install it with:\n"
-    '  pip install --no-deps "mediapipe>=1.4"\n'
+    '  pip install --no-deps "mediapipe>=1.4,<2"\n'
     '  pip install "flatbuffers~=25.9"'
 )
 #: MediaPipe's hand landmarks (21 a hand): the wrist, the thumb's MCP and tip,

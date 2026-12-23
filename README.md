@@ -25,7 +25,7 @@ In your project's environment, from the project folder:
 
 ```bash
 solarian install hand-signs                        # or: solarian install path/to/solarian-hand-signs
-pip install --no-deps "mediapipe>=1.4"
+pip install --no-deps "mediapipe>=1.4,<2"
 pip install "flatbuffers~=25.9"
 ```
 
@@ -243,7 +243,7 @@ read by the controller. Keep the same `conf/` on every computer.
 | `commands` | `{}` | Each sign's `skill` and `params` |
 | `hold_s` | `3.0` | Seconds to hold a sign until it commands |
 | `seen_s` | `1.0` | Seconds into the hold when the sign is reported as seen |
-| `grace_s` | `0.3` | Seconds a held sign may drop out without starting over |
+| `grace_s` | `0.3` | Seconds a held sign may drop out without starting over, plus up to the time between two frames |
 | `release_s` | `1.0` | Seconds without any hand before another sign counts. An image too dark to show one starts them over |
 | `cooldown_s` | `3.0` | Seconds after a command before another sign counts |
 | `min_score` | `0.6` | Lowest recognizer score for a command sign, 0 to 1 |

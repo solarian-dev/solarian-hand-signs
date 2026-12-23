@@ -29,5 +29,5 @@ def test_without_mediapipe_the_error_says_how_to_install_it(monkeypatch):
     with pytest.raises(ImportError, match="--no-deps") as error:
         MediaPipeRecognizer({"direction_band_deg": 30})
     assert str(error.value) == INSTALL_HINT
-    assert 'pip install --no-deps "mediapipe>=1.4"' in INSTALL_HINT
+    assert 'pip install --no-deps "mediapipe>=1.4,<2"' in INSTALL_HINT
     assert 'pip install "flatbuffers~=25.9"' in INSTALL_HINT
