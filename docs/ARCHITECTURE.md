@@ -59,7 +59,8 @@ braking behavior and independent supervision of motion authority.
    supplied by its caller. Each update represents an actual classification.
    A duplicate poll or a failed inference should never be replayed as an empty
    scene. A gap longer than `grace_s` resets the pending command and the
-   no-hand interval on the next update.
+   no-hand interval on the next update. A frame too dark to show a hand goes
+   to `blind_frame` instead, and restarts the no-hand interval.
 4. The skill queues reports for the module named by its `signs` parameter.
    Progress is optional and health is appended after stop and command
    reports. The relay transports the resulting events to the controller.

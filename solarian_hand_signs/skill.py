@@ -473,8 +473,11 @@ class HandSignSkill(Skill):
         # gives while its stream is down. Every 8th pixel is enough to tell.
         if hands or np.percentile(frame[::8, ::8] @ LUMA, 99) > DARK:
             self._recognized_at = now
+            reports = self.tracker.update(hands, now)
+        else:
+            self.tracker.blind_frame(now)
+            reports = []
         self._check_pace(now)
-        reports = self.tracker.update(hands, now)
         # Never queue progress ahead of a stop or a command.
         if self._webcam is not None and not reports and now >= self._next_progress:
             reports.append({"kind": "progress", "status": self.tracker.progress(hands, now)})

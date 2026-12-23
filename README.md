@@ -244,7 +244,7 @@ read by the controller. Keep the same `conf/` on every computer.
 | `hold_s` | `3.0` | Seconds to hold a sign until it commands |
 | `seen_s` | `1.0` | Seconds into the hold when the sign is reported as seen |
 | `grace_s` | `0.3` | Seconds a held sign may drop out without starting over |
-| `release_s` | `1.0` | Seconds without any hand before another sign counts |
+| `release_s` | `1.0` | Seconds without any hand before another sign counts. An image too dark to show one starts them over |
 | `cooldown_s` | `3.0` | Seconds after a command before another sign counts |
 | `min_score` | `0.6` | Lowest recognizer score for a command sign, 0 to 1 |
 | `min_area` | `0.01` | Smallest share of the whole image the hand must cover, also with a `crop`. Raise it to ignore people far away |

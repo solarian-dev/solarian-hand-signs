@@ -179,6 +179,14 @@ def test_a_camera_outage_does_not_count_towards_a_held_command_or_release():
     assert not any(tracker.update([FIST], 20 + i / 10) for i in range(1, 40))
 
 
+def test_a_blind_frame_is_forgiven_no_longer_than_one_that_misses_the_sign():
+    tracker = SignTracker(CFG)
+    run(tracker, [[FIST]] * 20)  # last seen at 1.9 s
+    tracker.update([], 2.1)
+    tracker.blind_frame(2.3)
+    assert run(tracker, [[FIST]] * 10, start=2.35) == []
+
+
 def test_progress_explains_release_and_cooldown():
     tracker = SignTracker(CFG)
     run(tracker, [[FIST]] * 31 + [[]] * 5)

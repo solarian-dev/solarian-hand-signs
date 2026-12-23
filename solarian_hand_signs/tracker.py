@@ -131,6 +131,19 @@ class SignTracker:
         self._await_release = True
         self._empty_since = None
 
+    def blind_frame(self, now: float) -> None:
+        """Take a frame too dark to show a hand, instead of ``update``: no proof that the hands came down.
+
+        They have to be down for ``release_s`` after it. For the rest it is a
+        frame with no sign: it ends a run of stop signs, and a sign being held
+        is forgiven for ``grace_s``.
+        """
+        self._empty_since = None
+        self._palm_run = 0
+        self._palm_stopped_at = None
+        if now - self._last_seen > self.grace_s:
+            self._sign = None
+
     @property
     def stop_held(self) -> bool:
         """Whether the last frame was one of a held stop sign, also between the rate-limited ``stop`` reports."""

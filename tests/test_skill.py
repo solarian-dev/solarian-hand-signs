@@ -265,7 +265,7 @@ def test_a_bad_frame_is_skipped_and_only_a_run_of_them_ends_the_skill(skill):
 
 
 def test_webcam_feedback_never_delays_a_palm_stop(skill, monkeypatch, clock):
-    monkeypatch.setattr(skill, "_frame", lambda: np.zeros((48, 64, 3), np.uint8))
+    monkeypatch.setattr(skill, "_frame", lambda: np.full((48, 64, 3), 100, np.uint8))
     monkeypatch.setattr(skill, "_webcam", SimpleNamespace(release=lambda: None))
     lower_hands(skill, clock)
     skill._next_progress = 0.0
@@ -336,11 +336,16 @@ def dark_frame(level):
     return frame
 
 
-@pytest.mark.parametrize("frame", [
-    np.zeros((48, 64, 3), np.uint8),  # what a camera module gives while its stream is down
+BLACK = np.zeros((48, 64, 3), np.uint8)
+LIT = np.full((48, 64, 3), 100, np.uint8)
+TOO_DARK = pytest.mark.parametrize("frame", [
+    BLACK,  # what a camera module gives while its stream is down
     dark_frame(6),  # a webcam covered with a finger, or in a dark room
     np.full((48, 64, 3), (16, 1, 0), np.uint8),  # a little light through a finger: red, and as dark
 ])
+
+
+@TOO_DARK
 def test_frames_too_dark_to_show_a_hand_are_not_seen(skill, clock, frame):
     alive(skill, clock, 1)
     show(skill, clock, frame)
@@ -357,6 +362,56 @@ def test_a_dark_frame_with_a_hand_in_it_is_seen(skill, clock):
     show(skill, clock, dark_frame(6))
     skill._recognizer.hands = [THUMB]
     assert all(seeing for _, seeing in alive(skill, clock, 4))
+
+
+def watch(skill, clock, hands, seconds, frame=LIT):
+    """The kinds reported in ``seconds`` at 10 Hz of ``frame``, with ``hands`` found in it."""
+    show(skill, clock, frame)
+    skill._recognizer.hands = hands
+    kinds = []
+    for _ in range(round(seconds * 10)):
+        clock[0] += 0.1
+        kinds += [r["kind"] for r in reports(skill.control_step(0.1))]
+    return kinds
+
+
+@TOO_DARK
+def test_a_sign_kept_up_through_a_dark_spell_commands_only_once(skill, clock, frame):
+    watch(skill, clock, [], 1.2)
+    assert watch(skill, clock, [THUMB], 3.2) == ["seen", "command"]
+    watch(skill, clock, [], 5, frame)
+    assert watch(skill, clock, [THUMB], 7) == []
+    watch(skill, clock, [], 1.2)  # now the hand does come down
+    assert watch(skill, clock, [THUMB], 3.2) == ["seen", "command"]
+
+
+def test_a_dark_frame_restarts_the_wait_for_the_hand_to_come_down(skill, clock):
+    watch(skill, clock, [], 1.2)
+    watch(skill, clock, [THUMB], 3.2)
+    watch(skill, clock, [], 0.8)
+    watch(skill, clock, [], 0.1, BLACK)
+    watch(skill, clock, [], 0.8)
+    assert watch(skill, clock, [THUMB], 7) == []
+
+
+def test_a_dark_frame_is_forgiven_in_a_held_sign(skill, clock):
+    watch(skill, clock, [], 1.2)
+    watch(skill, clock, [THUMB], 2)
+    watch(skill, clock, [], 0.1, BLACK)
+    assert watch(skill, clock, [THUMB], 1.2) == ["command"]
+
+
+def test_a_dark_frame_breaks_a_run_of_palms(skill, clock):
+    watch(skill, clock, [PALM], 0.2)
+    watch(skill, clock, [], 0.1, BLACK)
+    assert watch(skill, clock, [PALM], 0.2) == []
+    assert watch(skill, clock, [PALM], 0.1) == ["stop"]
+    watch(skill, clock, [], 0.1, BLACK)
+    assert watch(skill, clock, [PALM], 0.3) == ["stop"]
+
+
+def test_a_palm_found_in_the_dark_still_stops(skill, clock):
+    assert watch(skill, clock, [PALM], 0.3, dark_frame(6)) == ["stop"]
 
 
 def test_a_skill_told_to_stop_gives_no_more_signs_of_life(skill, clock):

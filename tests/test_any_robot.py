@@ -100,7 +100,7 @@ def skill(project, signs, monkeypatch):
     s = HandSignSkill(params={"camera": "camera", "signs": "signs"})
     frames = iter(range(10_000))
     s.observations = {"camera": SimpleNamespace(
-        latest=lambda: {"image": SimpleNamespace(value=np.zeros((48, 64, 3), np.uint8), timestamp=next(frames))},
+        latest=lambda: {"image": SimpleNamespace(value=np.full((48, 64, 3), 100, np.uint8), timestamp=next(frames))},
     )}
     s.action_queues = {"signs": signs.action_queue}
     s.begin()
