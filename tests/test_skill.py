@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import pytest
 from solarian.core.action import ActionType, ModuleAction
-from solarian.core.execution import ExecutionMode
+from solarian.core.execution import ExecutionMode, ExecutionPlace
 from solarian.core.skill import SkillFailed
 from solarian.utils.shared_memory.action_queue import ModuleActionQueue
 
@@ -192,7 +192,7 @@ def wait_for(condition, timeout=5.0):
 
 # ---- reports -----------------------------------------------------------------
 
-def test_the_skill_claims_nothing_and_runs_on_the_robot():
+def test_the_skill_claims_nothing_and_runs_on_the_robot_by_default():
     s = HandSignSkill(params={"camera": "head_camera", "signs": "signs"})
     assert s.commanded_module_names() == set()
     assert HandSignSkill.execution_place.is_remote and not HandSignSkill.ends_by_itself
@@ -639,11 +639,32 @@ def test_the_recognizer_gets_its_own_block(make, monkeypatch):
 
 def test_the_defaults(conf):
     assert HandSignSkill.load_config() == {
-        "frequency": 10.0, "image_field": "image", "webcam": None, "crop": None, "recognizer": "mediapipe", "mediapipe": {"direction_band_deg": 30},
+        "execution_place": "robot", "frequency": 10.0, "image_field": "image", "webcam": None, "crop": None, "recognizer": "mediapipe", "mediapipe": {"direction_band_deg": 30},
         "stop_sign": "Open_Palm", "commands": {},
         "hold_s": 3.0, "seen_s": 1.0, "grace_s": 0.3, "release_s": 1.0, "cooldown_s": 3.0,
         "min_score": 0.6, "min_area": 0.01, "palm": {"frames": 3, "min_score": 0.4, "repeat_s": 0.5},
     }
+
+
+def test_the_deployment_moves_the_skill_to_the_relay(conf, tmp_path, monkeypatch):
+    params = {"camera": "head_camera", "signs": "signs"}
+    assert HandSignSkill(params=params).execution_place is ExecutionPlace.ROBOT
+    (tmp_path / "conf" / "deployment").mkdir()
+    (tmp_path / "conf" / "deployment" / "desk.yaml").write_text("hand_sign_execution_place: server\n")
+    monkeypatch.setenv("SOLARIAN_DEPLOYMENT", "desk")
+    assert HandSignSkill(params=params).execution_place is ExecutionPlace.SERVER
+    # As the relay builds it, and a caller that knows better.
+    assert HandSignSkill(params=params, execution_place="robot").execution_place is ExecutionPlace.ROBOT
+
+
+@pytest.mark.parametrize("text", ["execution_place: controller", "execution_place: relay", "execution_place: null",
+                                  "execution_place: [robot]", "execution_place: ${deployment.missing}"])
+def test_a_place_it_cannot_run_in_fails_setup_and_never_the_controller(conf, text):
+    conf(text + "\n")
+    skill = HandSignSkill(params={"camera": "head_camera", "signs": "signs"})
+    assert skill.execution_place is ExecutionPlace.ROBOT
+    with pytest.raises(Exception, match="execution_place|missing"):
+        skill.setup()
 
 
 @pytest.mark.parametrize("frequency", [0, -1, 0.9, float("nan"), float("inf"), None])

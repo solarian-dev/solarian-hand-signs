@@ -81,6 +81,13 @@ def source_name(webcam: int | str) -> str:
     return f"{scheme}://{host}"
 
 
+def check_place(place: Any) -> ExecutionPlace:
+    """``place`` as an ExecutionPlace that is not the controller's; raises ValueError otherwise."""
+    if place not in ("robot", "server"):
+        raise ValueError(f"hand_sign: execution_place is robot or server (the relay); got {place!r}")
+    return ExecutionPlace(place)
+
+
 def check_crop(crop: Any) -> tuple[float, float, float, float] | None:
     """``crop`` as (left, top, width, height), shares of the image, or None for all of it; raises ValueError otherwise.
 
@@ -161,9 +168,10 @@ class WebcamReader:
 class HandSignSkill(Skill):
     """Watch ``params["camera"]``'s image for hand signs and report them to ``params["signs"]``.
 
-    It runs on the robot, next to the camera, until stopped, and claims no
-    module, so it never preempts a motion nor is preempted by one. With
-    ``webcam`` set in hand_sign.yaml it reads that source itself instead.
+    It runs until stopped, on the robot or, with ``execution_place: server``
+    in hand_sign.yaml, on the relay. It claims no module, so it never preempts
+    a motion nor is preempted by one. With ``webcam`` set in hand_sign.yaml it
+    reads that source itself instead.
 
     A robot's subclass may ship its own hand_sign.yaml, with only what it
     changes, swap :attr:`tracker_class` and refuse mappings in
@@ -192,6 +200,18 @@ class HandSignSkill(Skill):
     _next_alive = 0.0
     _ending = False
     _given_up = False
+
+    def __init__(self, *args, execution_place: ExecutionPlace | str | None = None, **kwargs):
+        if execution_place is None:
+            # The controller reads it here to know where to send the start.
+            # What is wrong with the yaml is for setup to say: raised here, it
+            # would end the controller, which starts this skill from its loop.
+            try:
+                execution_place = check_place(self.load_config()["execution_place"])
+            except Exception as error:  # noqa: BLE001
+                logger.warning("hand_sign: cannot tell where to run (%s); starting on the %s", error,
+                               type(self).execution_place.value)
+        super().__init__(*args, execution_place=execution_place, **kwargs)
 
     @classmethod
     def check_commands(cls, commands: dict[str, dict]) -> None:
@@ -236,6 +256,7 @@ class HandSignSkill(Skill):
 
     def setup(self):
         cfg = self.load_config()
+        check_place(cfg["execution_place"])
         self.frequency = finite("frequency", cfg["frequency"])
         # Slower, its sign of life would come too late for SignCommands.
         if self.frequency < 1:

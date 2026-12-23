@@ -1,6 +1,10 @@
 # HandSignSkill's defaults. A project overrides any of them in
 # conf/skills/hand_sign.yaml, and a robot's subclass in its own hand_sign.yaml.
 
+# Where the signs are recognized: robot, on the robot's computer, or server, on
+# the relay's, from the images the robot sends it. The stop sign then needs the
+# link between the two. Set hand_sign_execution_place in the deployment.
+execution_place: ${oc.select:deployment.hand_sign_execution_place,robot}
 # Hz, at least 1; how often the skill looks for a new frame. Frames more than
 # grace_s apart break a held sign, so below about 4 only the stop sign works.
 frequency: 10.0

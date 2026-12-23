@@ -25,6 +25,10 @@ Relay
           -> stop hook | health and progress | admission checks -> start_tool
 ```
 
+With `execution_place: server` the relay hosts HandSignSkill instead. It reads
+the observations the robot publishes, and its reports go to the same SignsModule
+on the robot, so everything after the report is unchanged.
+
 A skill returns actions. [SignsModule](../solarian_hand_signs/module.py)
 converts their parameters into events without operating hardware. The
 [action](../solarian_hand_signs/action.py) and [event](../solarian_hand_signs/event.py)

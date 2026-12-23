@@ -39,7 +39,8 @@ asks for `opencv-contrib-python`, which overwrites the `opencv-python` that
 Solarian pins. `--no-deps` prevents that, and `flatbuffers` is the only other package
 the hand recognizer needs. `pip check` will list `absl-py`, `sounddevice` and
 `opencv-contrib-python` as missing: that is expected. MediaPipe is only needed
-on the computer that runs the robot process, where the signs are recognized.
+on the computer where the signs are recognized: the one that runs the robot
+process, or the relay's if you [move the skill there](#where-the-signs-are-recognized).
 The package's `mediapipe` extra holds what MediaPipe needs (`flatbuffers`), not
 MediaPipe itself.
 Without MediaPipe, the hand-sign skill fails at start with these two commands in
@@ -226,10 +227,12 @@ works.
 ## Settings
 
 Every key of `conf/skills/hand_sign.yaml`. Write only the ones you change. They
-are read on the robot's computer when the hand-sign skill starts.
+are read where the hand-sign skill runs, when it starts; only `execution_place` is
+read by the controller. Keep the same `conf/` on every computer.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `execution_place` | `${oc.select:deployment.hand_sign_execution_place,robot}` | `robot` or `server`, the relay. See [Where the signs are recognized](#where-the-signs-are-recognized) |
 | `frequency` | `10.0` | Frames looked at per second. At least 1. Frames more than `grace_s` apart break a held sign, so with the default `grace_s` keep it at 5 or more; a slow camera or computer has the same effect |
 | `image_field` | `image` | Name of the image in the camera's entry of your `Observation`. Not used with `webcam` |
 | `crop` | `null` | The part of the image to look for hands in, `[left, top, size]` or `[left, top, width, height]`. See [Reading only part of the image](#reading-only-part-of-the-image) |
@@ -286,11 +289,34 @@ simulation Solarian renders every camera you declare.
 
 The value is a camera index (`solarian list-cameras` shows them) or anything
 OpenCV opens, such as a video file or `rtsp://camera.local/stream`. The camera is
-opened on the computer that runs the robot process. After 2 s without a frame
+opened on the computer where the skill runs. After 2 s without a frame
 (10 s for the first one) the skill fails, and `watch_hand_signs()` starts it
 again. A video file therefore plays again from the start when it ends; one
 shorter than `hand_sign_settled_s` (20 s) waits longer before each replay, up to
 30 s.
+
+## Where the signs are recognized
+
+By default the hand-sign skill runs on the robot, next to the camera. If the
+robot's computer is small, run it on the relay instead. In the deployment:
+
+```yaml
+# conf/deployment/lab.yaml
+hand_sign_execution_place: server   # robot by default
+```
+
+Start all three processes with that deployment. The computer that runs
+`solarian run-server` then needs this plugin, MediaPipe and the project with its
+`conf/`. `host_skills` in `conf/server.yaml` must be true, its default.
+
+- **The palm depends on one more link.** The images travel from the robot to the
+  relay before anyone looks at them, so the stop sign is late or lost when that
+  link is. `on_hand_signs_lost` tells you, seconds later.
+- **The relay gets at most `preview_image_hz` images per second** (`conf/robot.yaml`,
+  30 by default). Keep it at `frequency` or more.
+- A `webcam` is then opened on the relay's computer.
+
+The skill cannot run on the controller: `execution_place: controller` fails at start.
 
 ## Reading only part of the image
 
@@ -472,11 +498,11 @@ so one that arrives shows that a stop would too. `SignCommands` watches them:
 anything, and a stop sign that does arrive is still obeyed. This takes seconds to notice:
 it does not replace an emergency stop. The skill runs in a thread, so one stuck
 inside a library cannot be ended: a new one starts beside it, and if that hangs
-too, restart the robot's process.
+too, restart the process it runs in, the robot's or the relay's.
 
 Call `watch_hand_signs()` on every step. After a gap of over 1 s, such as a lost
 link, the skill gets 15 s again before it counts as lost. Install the same
-version of this plugin on the robot and the controller.
+version of this plugin on the robot, the controller and, if it runs the skill, the relay.
 
 ## A version for one robot
 
